@@ -8,9 +8,11 @@ import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk
 let sdk = null;
 try { sdk = createSDK(); window.__osdk = sdk; } catch (e) { console.warn("ONEstore SDK unavailable", e); }
 if (sdk) {
-  try { if (typeof window.__neonOS === "function") window.__neonOS(sdk); } catch (e) { console.warn("ONEstore hooks failed", e); }
+  let applyEnv = null;
+  try { if (typeof window.__neonOS === "function") applyEnv = window.__neonOS(sdk); } catch (e) { console.warn("ONEstore hooks failed", e); }
   sdk.initializeAsync().then(function (info) {
     if (!info || info.err) return; // 일반 브라우저: "Platform Not Supported" -> 게임은 그대로 진행
+    try { if (typeof applyEnv === "function") applyEnv(info); } catch (e) {} // 무음 모드(ringerSilent) 반영
     try { sdk.setLoadingProgress(100); } catch (e) {}
     return sdk.startGameAsync();
   }).catch(function (e) { console.warn("ONEstore SDK init failed", e && e.reason, e && e.message); });
@@ -1095,12 +1097,14 @@ if(NATIVE){const AppP=window.Capacitor.Plugins.App;if(AppP){AppP.addListener('ba
   if(S&&['build','wave'].includes(S.state)){$('pz').click();return}if(!$('title').hidden)AppP.exitApp()});
  AppP.addListener('pause',()=>{if(S&&S.state==='wave')$('pz').click()})}}
 window.__neonOS=function(sdk){/* ONE store H5 SDK hooks (module script calls this) */
+ let osMute=false,userSnd=true;const ringer=v=>{if(typeof v!=='boolean'||v===osMute)return;if(v){userSnd=sound;sound=false}else sound=userSnd;osMute=v;$('snd').textContent=sound?'소리 켬':'소리 끔'};
  sdk.on('pause',()=>{try{if(S&&['build','wave'].includes(S.state))$('pz').click();if(ac&&ac.state==='running')ac.suspend()}catch(e){}});
- sdk.on('resume',()=>{try{if(ac&&ac.state==='suspended')ac.resume()}catch(e){}});
+ sdk.on('resume',ev=>{try{ringer(ev&&ev.ringerSilent);if(ac&&ac.state==='suspended')ac.resume()}catch(e){}});
  sdk.on('exit',()=>{try{saveMeta()}catch(e){}});
  sdk.onBackPressed(()=>{try{if(!$('menu').hidden){closeMenu();return true}const open=['book','lab','shop','pause'].find(id=>!$(id).hidden);
   if(open==='book'){$('bookX').click();return true}if(open==='lab'){$('labX').click();return true}if(open==='shop'){$('shopX').click();return true}if(open==='pause'){$('resume').click();return true}
-  if(S&&['build','wave'].includes(S.state)){$('pz').click();return true}}catch(e){}return false})};
+  if(S&&['build','wave'].includes(S.state)){$('pz').click();return true}}catch(e){}return false});
+ return info=>{try{ringer(info&&info.ringerSilent)}catch(e){}}};
 requestAnimationFrame(loop);
 }
 </script>
