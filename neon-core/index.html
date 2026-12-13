@@ -2,6 +2,20 @@
 <html lang="ko" class="noad">
 <head>
 <meta charset="utf-8">
+<!-- ONE store H5 SDK v1.2.0 (공식 CDN, 첫 화면에서 module로 로드) -->
+<script type="module">
+import { createSDK } from "https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk.min.js";
+let sdk = null;
+try { sdk = createSDK(); window.__osdk = sdk; } catch (e) { console.warn("ONEstore SDK unavailable", e); }
+if (sdk) {
+  try { if (typeof window.__neonOS === "function") window.__neonOS(sdk); } catch (e) { console.warn("ONEstore hooks failed", e); }
+  sdk.initializeAsync().then(function (info) {
+    if (!info || info.err) return; // 일반 브라우저: "Platform Not Supported" -> 게임은 그대로 진행
+    try { sdk.setLoadingProgress(100); } catch (e) {}
+    return sdk.startGameAsync();
+  }).catch(function (e) { console.warn("ONEstore SDK init failed", e && e.reason, e && e.message); });
+}
+</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>네온 코어</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1080,6 +1094,13 @@ if(NATIVE){const AppP=window.Capacitor.Plugins.App;if(AppP){AppP.addListener('ba
   if(!$('menu').hidden){closeMenu();return}if(open==='book'){$('bookX').click();return}if(open==='lab'){$('labX').click();return}if(open==='shop'){$('shopX').click();return}if(open==='pause'){$('resume').click();return}
   if(S&&['build','wave'].includes(S.state)){$('pz').click();return}if(!$('title').hidden)AppP.exitApp()});
  AppP.addListener('pause',()=>{if(S&&S.state==='wave')$('pz').click()})}}
+window.__neonOS=function(sdk){/* ONE store H5 SDK hooks (module script calls this) */
+ sdk.on('pause',()=>{try{if(S&&['build','wave'].includes(S.state))$('pz').click();if(ac&&ac.state==='running')ac.suspend()}catch(e){}});
+ sdk.on('resume',()=>{try{if(ac&&ac.state==='suspended')ac.resume()}catch(e){}});
+ sdk.on('exit',()=>{try{saveMeta()}catch(e){}});
+ sdk.onBackPressed(()=>{try{if(!$('menu').hidden){closeMenu();return true}const open=['book','lab','shop','pause'].find(id=>!$(id).hidden);
+  if(open==='book'){$('bookX').click();return true}if(open==='lab'){$('labX').click();return true}if(open==='shop'){$('shopX').click();return true}if(open==='pause'){$('resume').click();return true}
+  if(S&&['build','wave'].includes(S.state)){$('pz').click();return true}}catch(e){}return false})};
 requestAnimationFrame(loop);
 }
 </script>
