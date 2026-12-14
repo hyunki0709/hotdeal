@@ -1,56 +1,17 @@
-// 네온 코어 PWA service worker.
-// Game files: network first (so web updates show up without a new Store package), cached copy when offline.
-// Google Fonts: network first, cached copy when offline; without either the game uses system fonts.
-const VERSION = 'v1';
-const SHELL_CACHE = 'neon-core-shell-' + VERSION;
-const FONT_CACHE = 'neon-core-fonts-' + VERSION;
-const SHELL = [
-  './',
-  './index.html',
-  './manifest.webmanifest',
-  './icons/favicon-32.png',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './icons/icon-512-maskable.png',
-  './icons/apple-touch-icon.png',
-];
+// The 네온 코어 PWA moved to https://hyunki0709.github.io/ .
+// This worker replaces the old one at this address: it deletes the old game's two caches, sends any open old game
+// window to the new address and unregisters itself. It has no fetch handler, so it never answers requests.
+const NEW_URL = 'https://hyunki0709.github.io/';
+const OLD_CACHES = ['neon-core-shell-v1', 'neon-core-fonts-v1'];
 
-self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(SHELL_CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
-});
+self.addEventListener('install', () => self.skipWaiting());
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('neon-core-') && k !== SHELL_CACHE && k !== FONT_CACHE).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim())
-  );
-});
-
-function networkFirst(req, cacheName, fallbackUrl) {
-  return fetch(req)
-    .then((res) => {
-      if (res && (res.ok || res.type === 'opaque')) {
-        const copy = res.clone();
-        caches.open(cacheName).then((c) => c.put(req, copy)).catch(() => {});
-      }
-      return res;
-    })
-    .catch(() =>
-      caches.match(req, { ignoreSearch: true, ignoreVary: true })
-        .then((hit) => hit || (fallbackUrl ? caches.match(fallbackUrl) : undefined))
-        .then((hit) => hit || Response.error())
-    );
-}
-
-self.addEventListener('fetch', (e) => {
-  const req = e.request;
-  if (req.method !== 'GET') return;
-  const url = new URL(req.url);
-  if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
-    e.respondWith(networkFirst(req, FONT_CACHE));
-    return;
-  }
-  if (url.origin !== self.location.origin || !url.pathname.startsWith(new URL('./', self.location).pathname)) return;
-  e.respondWith(networkFirst(req, SHELL_CACHE, req.mode === 'navigate' ? './' : undefined));
+  e.waitUntil((async () => {
+    await Promise.all(OLD_CACHES.map((k) => caches.delete(k).catch(() => false)));
+    await self.clients.claim().catch(() => {});
+    const wins = await self.clients.matchAll({ type: 'window' }); // only windows of this old address
+    await Promise.allSettled(wins.map((c) => c.navigate(NEW_URL)));
+    await self.registration.unregister().catch(() => false);
+  })());
 });
